@@ -96,6 +96,9 @@ class Test(unittest.TestCase):
             response,
             'https://play.google.com/store/apps/details?id=app.snoozemo',
             'Snoozemo (beta)', 'snoozemo')
+        self.assertIn(
+            'Turns on do not disturb then turns it off automatically '
+            'when you leave', response.text)
         self.assertProjectEntry(
             response,
             'https://play.google.com/store/apps/details?id=app.stopdash',
@@ -143,6 +146,9 @@ class Test(unittest.TestCase):
             response,
             'https://play.google.com/store/apps/details?id=app.snoozemo',
             'Snoozemo (beta)', 'snoozemo')
+        self.assertIn(
+            'Turns on do not disturb then turns it off automatically '
+            'when you leave', response.text)
         self.assertProjectEntry(
             response,
             'https://play.google.com/store/apps/details?id=app.stopdash',
