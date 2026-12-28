@@ -14,8 +14,8 @@ import main
 # apps kept together ahead of mesh and tide for Chrome, Linux and macOS.
 ANDROID_PROJECT_ORDER = [
     'ClothesCast', 'Type Launcher', 'Simmo (beta)', 'Snoozemo (beta)',
-    'StopDash (private beta)', 'mesh (beta)', 'tide for Chrome (beta)',
-    'tide for Linux (beta)', 'tide for macOS (beta)',
+    'StopDash (private beta)', 'Tellyport (private beta)', 'mesh (beta)',
+    'tide for Chrome (beta)', 'tide for Linux (beta)', 'tide for macOS (beta)',
 ]
 
 
@@ -96,10 +96,17 @@ class Test(unittest.TestCase):
             response,
             'https://play.google.com/store/apps/details?id=app.snoozemo',
             'Snoozemo (beta)', 'snoozemo')
+        self.assertIn(
+            'Turns on do not disturb then turns it off automatically '
+            'when you leave', response.text)
         self.assertProjectEntry(
             response,
             'https://play.google.com/store/apps/details?id=app.stopdash',
             'StopDash (private beta)', 'stopdash', aka='LDN Go')
+        self.assertProjectEntry(
+            response,
+            'https://play.google.com/store/apps/details?id=tv.tellyport',
+            'Tellyport (private beta)', 'tellyport')
         self.assertProjectEntry(
             response,
             'https://play.google.com/store/apps/details?id=app.simmo',
@@ -139,10 +146,17 @@ class Test(unittest.TestCase):
             response,
             'https://play.google.com/store/apps/details?id=app.snoozemo',
             'Snoozemo (beta)', 'snoozemo')
+        self.assertIn(
+            'Turns on do not disturb then turns it off automatically '
+            'when you leave', response.text)
         self.assertProjectEntry(
             response,
             'https://play.google.com/store/apps/details?id=app.stopdash',
             'StopDash (private beta)', 'stopdash', aka='LDN Go')
+        self.assertProjectEntry(
+            response,
+            'https://play.google.com/store/apps/details?id=tv.tellyport',
+            'Tellyport (private beta)', 'tellyport')
         self.assertProjectEntry(
             response, 'https://github.com/mikelward/tide',
             'tide for Linux (beta)', 'tide')
@@ -325,10 +339,11 @@ class CiConcurrencyTest(unittest.TestCase):
     def testDeclaresOneWorkflowLevelGroup(self):
         self.assertEqual(self.workflow.count('\nconcurrency:\n'), 1)
 
-    def testGroupsAPullRequestByNumberAndMainByCommit(self):
+    def testGroupsAPullRequestByEventAndNumberAndMainByCommit(self):
         self.assertIn(
             "\n  group: ci-${{ " + self.MAIN + " && format('main-{0}', "
-            "github.sha) || github.event.pull_request.number || github.ref }}\n",
+            "github.sha) || format('{0}-{1}', github.event_name, "
+            "github.event.pull_request.number || github.ref) }}\n",
             self.workflow)
 
     def testCancelsOnAPushNeverOnMainOrAnEdit(self):
