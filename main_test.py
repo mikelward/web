@@ -263,50 +263,34 @@ class LanesPolicyTest(unittest.TestCase):
             self.assertEqual(self.classify(path), 'code', path)
 
 
-class WorkflowCheckRenameTest(unittest.TestCase):
-    """Guards the temporary state while renaming the required check from
-    `gate` to `lanes` (mikelward/lanes#9): a duplicate job, kept in sync by
-    hand until the ruleset is flipped and `gate` is deleted. Nothing else
-    pins the two jobs together, so a hand edit to one that forgets the other
-    would drift silently -- exactly the false-pass failure mode this suite
-    is meant to catch.
+class LanesPublishingTest(unittest.TestCase):
+    """How ci.yml posts the required `lanes` status. A mistake here is
+    silent: a verdict that leaves out a job passes a pull request that job
+    failed, and one that isn't posted blocks every merge.
 
-    Read as regexes over YAML, same tradeoff LanesPolicyTest makes above: a
-    real parser is unnecessary weight for pinning exact strings a human
-    wrote and a human will edit.
-
-    Delete this class along with the `gate` job once the ruleset requires
-    only `lanes` -- it exists to guard the overlap window, not the steady
-    state.
+    Read as text, the same tradeoff LanesPolicyTest makes above.
     """
 
     def setUp(self):
         with open('.github/workflows/ci.yml') as f:
             self.workflow = f.read()
+        jobs = self.workflow[self.workflow.index('\njobs:\n'):]
+        parts = re.split(r'\n {2}([\w-]+):\n', jobs)
+        self.jobs = dict(zip(parts[1::2], parts[2::2]))
 
-    def jobBlock(self, key):
-        marker = '\n  %s:\n' % key
-        start = self.workflow.find(marker)
-        self.assertNotEqual(start, -1, 'job "%s" not found in ci.yml' % key)
-        rest = self.workflow[start + 1:]
-        after_key_line = rest[rest.find('\n') + 1:]
-        m = re.search(r'\n {2}\S', after_key_line)
-        if m is None:
-            return self.workflow[start + 1:]
-        end = start + 1 + rest.find('\n') + 1 + m.start()
-        return self.workflow[start + 1:end]
-
-    def testBothJobsExistWhileTheRenameIsInFlight(self):
-        self.assertRegex(self.workflow, r'\n {2}gate:\n {4}name: gate\n')
-        self.assertRegex(self.workflow, r'\n {2}lanes:\n {4}name: lanes\n')
-
-    def testGateAndLanesRunIdenticallyApartFromTheirOwnName(self):
-        def strip(block):
-            return re.sub(r'^ {2}\S+:\n {4}name: \S+\n', '', block)
+    def testAPullRequestStartsOneRunFromMainsCopy(self):
         self.assertEqual(
-            strip(self.jobBlock('gate')), strip(self.jobBlock('lanes')),
-            'the gate and lanes jobs have drifted -- keep them identical '
-            'until gate is deleted')
+            re.findall(r'^ {2}(pull_request\w*):', self.workflow, re.M),
+            ['pull_request_target'])
+
+    def testPublishesAVerdictHoweverTheJobsItReportsOnEnded(self):
+        finalize = self.jobs['finalize']
+        self.assertIn('if: ${{ !cancelled() && ', finalize)
+        self.assertIn('mode: gate', finalize)
+        needs = re.search(r'needs: \[(.*)\]', finalize).group(1).split(', ')
+        self.assertEqual(sorted(needs), sorted(set(self.jobs) - {'finalize'}))
+        for job in set(needs) - {'init', 'classify'}:
+            self.assertIn('%s=${{ needs.%s.result }}' % (job, job), finalize)
 
 
 class MakefileTest(unittest.TestCase):
